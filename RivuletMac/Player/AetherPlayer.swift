@@ -423,10 +423,12 @@ final class AetherPlayer {
 
     // MARK: - Loading
 
-    /// Stereo with Subwoofer: a stereo fold that keeps the LFE, for 2.1 speakers. Only where the
-    /// engine owns the audio; AVPlayer plays a transcode or a native HLS channel as it comes.
+    /// Headphones: a binaural render of surround tracks. Stereo with Subwoofer: a stereo fold that
+    /// keeps the LFE, for 2.1 speakers. Only where the engine owns the audio; AVPlayer plays a
+    /// transcode or a native HLS channel as it comes.
     static func audioShaping() -> AudioShaping {
-        StereoWithSubwoofer.isOn() ? AudioShaping(maxChannels: 2, lfeMixDB: StereoWithSubwoofer.lfeMixDB) : AudioShaping()
+        if BinauralHeadphones.isOn() { return AudioShaping(binaural: true) }
+        return StereoWithSubwoofer.isOn() ? AudioShaping(maxChannels: 2, lfeMixDB: StereoWithSubwoofer.lfeMixDB) : AudioShaping()
     }
 
     /// HLS goes to AVPlayer natively; everything else (raw MPEG-TS) through

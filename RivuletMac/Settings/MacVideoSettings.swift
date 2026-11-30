@@ -15,6 +15,7 @@ struct MacVideoSettings: View {
     @AppStorage("autoSkipAds") private var skipAds = false
     @AppStorage("useIntroDB") private var useIntroDB = false
     @AppStorage(StereoWithSubwoofer.key) private var stereoWithSubwoofer = false
+    @AppStorage(BinauralHeadphones.key) private var binaural = false
 
     var body: some View {
         Form {
@@ -40,11 +41,13 @@ struct MacVideoSettings: View {
             }
 
             Section {
-                Toggle("Stereo with Subwoofer", isOn: $stereoWithSubwoofer)
+                Picker("Surround Sound", selection: surround) {
+                    ForEach(SurroundOutput.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
             } header: {
                 Text("Sound")
             } footer: {
-                Text("Plays surround soundtracks as stereo with the subwoofer channel mixed into left and right, for 2.1 speakers on a stereo connection. A Plex transcode and some Live TV channels play as they come.")
+                Text("Stereo with Subwoofer mixes the subwoofer channel into left and right, for 2.1 speakers on a stereo connection. Headphones places each surround channel around you, on any headphones. A Plex transcode and some Live TV channels play as they come.")
                     .foregroundStyle(.secondary)
             }
 
@@ -64,6 +67,16 @@ struct MacVideoSettings: View {
         .formStyle(.grouped)
     }
 
+    /// One choice over the two stored switches, so they are never on together.
+    private var surround: Binding<SurroundOutput> {
+        Binding {
+            binaural ? .headphones : stereoWithSubwoofer ? .stereoWithSubwoofer : .asIs
+        } set: {
+            binaural = $0 == .headphones
+            stereoWithSubwoofer = $0 == .stereoWithSubwoofer
+        }
+    }
+
     @ViewBuilder
     private var qualityChoices: some View {
         ForEach(StreamingQuality.allChoices, id: \.self) { Text($0.label).tag($0.rawValue) }
@@ -72,6 +85,18 @@ struct MacVideoSettings: View {
     @ViewBuilder
     private var skipChoices: some View {
         ForEach(MacSkipInterval.choices, id: \.self) { Text("\($0) Seconds").tag($0) }
+    }
+}
+
+private enum SurroundOutput: CaseIterable {
+    case asIs, stereoWithSubwoofer, headphones
+
+    var label: String {
+        switch self {
+        case .asIs: "As Recorded"
+        case .stereoWithSubwoofer: "Stereo with Subwoofer"
+        case .headphones: "Headphones"
+        }
     }
 }
 
