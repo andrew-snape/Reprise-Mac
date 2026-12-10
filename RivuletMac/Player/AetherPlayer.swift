@@ -164,6 +164,8 @@ final class AetherPlayer {
     /// Whether the viewer wants playback running, so a reload keeps a pause.
     @ObservationIgnored private var userIntendsToPlay = false
     @ObservationIgnored private var lastLoad: LoadRequest?
+    /// The widest audio track of the VOD file loading, from Plex; kept for `retry`.
+    @ObservationIgnored private var vodMaxAudioChannels: Int?
 
     private enum LoadRequest {
         case vod(url: URL, headers: [String: String], subtitles: [SidecarSubtitle])
@@ -426,9 +428,15 @@ final class AetherPlayer {
     /// Headphones: a binaural render of surround tracks. Stereo with Subwoofer: a stereo fold that
     /// keeps the LFE, for 2.1 speakers. Only where the engine owns the audio; AVPlayer plays a
     /// transcode or a native HLS channel as it comes.
-    static func audioShaping() -> AudioShaping {
+    /// `sourceChannels` is the most channels any of the file's audio tracks has, when known. A file
+    /// with nothing wider than stereo has nothing to fold, so Stereo with Subwoofer asks for nothing
+    /// there and the track is stream-copied: the engine would otherwise decode it and re-encode it as
+    /// FLAC to change nothing.
+    static func audioShaping(sourceChannels: Int? = nil) -> AudioShaping {
         if BinauralHeadphones.isOn() { return AudioShaping(binaural: true) }
-        return StereoWithSubwoofer.isOn() ? AudioShaping(maxChannels: 2, lfeMixDB: StereoWithSubwoofer.lfeMixDB) : AudioShaping()
+        guard StereoWithSubwoofer.isOn() else { return AudioShaping() }
+        if let sourceChannels, sourceChannels > 0, sourceChannels <= 2 { return AudioShaping() }
+        return AudioShaping(maxChannels: 2, lfeMixDB: StereoWithSubwoofer.lfeMixDB)
     }
 
     /// HLS goes to AVPlayer natively; everything else (raw MPEG-TS) through
@@ -504,8 +512,10 @@ final class AetherPlayer {
         startTime: TimeInterval? = nil,
         externalSubtitles: [SidecarSubtitle] = [],
         audioStreamIndex: Int? = nil,
+        maxAudioChannels: Int? = nil,
         keepingTransport: Bool = false
     ) async throws {
+        vodMaxAudioChannels = maxAudioChannels
         lastLoad = .vod(url: url, headers: headers ?? [:], subtitles: externalSubtitles)
         try await performVODLoad(
             url: url, headers: headers ?? [:], startTime: startTime, subtitles: externalSubtitles,
@@ -555,7 +565,7 @@ final class AetherPlayer {
             teletextPage: Self.regionTeletextPage()
         )
         options.autoplay = userIntendsToPlay
-        options.audioShaping = Self.audioShaping()
+        options.audioShaping = Self.audioShaping(sourceChannels: vodMaxAudioChannels)
         // Read ahead as far as the engine's disk budget allows.
         options.forwardBufferSegments = .max
         // Reopening the same file within the session plays from the segments already fetched.

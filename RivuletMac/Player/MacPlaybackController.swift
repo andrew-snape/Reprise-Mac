@@ -833,6 +833,8 @@ struct MacVODPlayerView: View {
             case .ended: scheduleHide(after: .seconds(1))
             }
         }
+        // The pointer goes with the controls, over the picture only; moving it brings both back.
+        .pointerVisibility(chromeVisible || !controller.isPresented ? .automatic : .hidden)
         .environment(\.colorScheme, .dark)
         .onAppear { scheduleHide(after: .seconds(3)) }
         .task(id: session.request.item.ratingKey) { await session.loadDetail() }

@@ -117,8 +117,16 @@ final class MacPlexPlayback {
             startTime: request.startTime,
             externalSubtitles: request.sidecarSubtitles,
             audioStreamIndex: openingAudioStreamIndex,
+            maxAudioChannels: isTranscoding ? nil : widestAudioChannels,
             keepingTransport: keepingTransport
         )
+    }
+
+    /// The most channels any audio track of the file has; nil unless Plex gives every track's count.
+    private var widestAudioChannels: Int? {
+        let counts = plexStreams.filter(\.isAudio).map(\.channels)
+        guard !counts.isEmpty, !counts.contains(nil) else { return nil }
+        return counts.compactMap { $0 }.max()
     }
 
     /// The container stream a direct-play file opens on: the pick carried in, else Plex's

@@ -47,6 +47,8 @@ struct MacPlayerView: View {
                 case .ended: scheduleHide(after: .seconds(1))
                 }
             }
+            // The pointer goes with the controls; the guide's corner player always keeps it.
+            .pointerVisibility(controlsVisible || compact ? .automatic : .hidden)
         }
         .onAppear { scheduleHide(after: .seconds(3)) }
         .onChange(of: playback.channel?.id) { showControls() }
