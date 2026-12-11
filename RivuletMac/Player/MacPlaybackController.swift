@@ -762,6 +762,7 @@ struct MacVODPlayerView: View {
     @Environment(MacPlaybackController.self) private var controller
     @State private var controlsVisible = true
     @State private var hideTask: Task<Void, Never>?
+    @State private var pointerInside = false
     @State private var scrubbing: Double?
     @AppStorage(MacSkipInterval.backKey) private var skipBackSetting = MacSkipInterval.backDefault
     @AppStorage(MacSkipInterval.forwardKey) private var skipForwardSetting = MacSkipInterval.forwardDefault
@@ -829,12 +830,10 @@ struct MacVODPlayerView: View {
         }
         .onContinuousHover { phase in
             switch phase {
-            case .active: showControls()
-            case .ended: scheduleHide(after: .seconds(1))
+            case .active: pointerInside = true; showControls()
+            case .ended: pointerInside = false; scheduleHide(after: .seconds(1))
             }
         }
-        // The pointer goes with the controls, over the picture only; moving it brings both back.
-        .pointerVisibility(chromeVisible || !controller.isPresented ? .automatic : .hidden)
         .environment(\.colorScheme, .dark)
         .onAppear { scheduleHide(after: .seconds(3)) }
         .task(id: session.request.item.ratingKey) { await session.loadDetail() }
@@ -1187,6 +1186,12 @@ struct MacVODPlayerView: View {
             try? await Task.sleep(for: delay)
             guard !Task.isCancelled, player.state == .playing, scrubbing == nil else { return }
             controlsVisible = false
+            // The pointer goes with the controls while it is over the picture; moving it brings both back.
+            // AppKit's call, because the engine's surface is an AppKit view SwiftUI's pointer setting misses.
+            // The picture fills the window, so a pointer in the key window that has not moved since the
+            // title opened counts as over it too.
+            let overPicture = pointerInside || NSApp.keyWindow.map { $0.frame.contains(NSEvent.mouseLocation) } == true
+            if overPicture, !chromeVisible, controller.isPresented { NSCursor.setHiddenUntilMouseMoves(true) }
         }
     }
 }

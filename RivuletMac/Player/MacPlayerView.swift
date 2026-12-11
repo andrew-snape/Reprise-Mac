@@ -16,6 +16,7 @@ struct MacPlayerView: View {
     var isPopOut = false
     @State private var controlsVisible = true
     @State private var hideTask: Task<Void, Never>?
+    @State private var pointerInside = false
 
     var body: some View {
         GeometryReader { proxy in
@@ -43,12 +44,10 @@ struct MacPlayerView: View {
             .onTapGesture(count: 2) { NSApp.keyWindow?.toggleFullScreen(nil) }
             .onContinuousHover { phase in
                 switch phase {
-                case .active: showControls()
-                case .ended: scheduleHide(after: .seconds(1))
+                case .active: pointerInside = true; showControls()
+                case .ended: pointerInside = false; scheduleHide(after: .seconds(1))
                 }
             }
-            // The pointer goes with the controls; the guide's corner player always keeps it.
-            .pointerVisibility(controlsVisible || compact ? .automatic : .hidden)
         }
         .onAppear { scheduleHide(after: .seconds(3)) }
         .onChange(of: playback.channel?.id) { showControls() }
@@ -132,6 +131,9 @@ struct MacPlayerView: View {
             try? await Task.sleep(for: delay)
             guard !Task.isCancelled, player.state == .playing else { return }
             controlsVisible = false
+            // The pointer goes with the controls while it is over the picture; the guide's corner
+            // player keeps it. AppKit's call, because the engine's surface is an AppKit view.
+            if pointerInside, !compact { NSCursor.setHiddenUntilMouseMoves(true) }
         }
     }
 }
