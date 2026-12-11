@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.83
+
+- The pointer hides with the player controls while a video plays, and comes back when you move the mouse.
+- Stereo with Subwoofer leaves stereo videos alone, so their sound plays as it is instead of being converted.
+- Plex Live TV channels play when your Plex account has subtitles turned on.
+- When a video can't play directly, the server sends it again instead of refusing.
+- Your Plex sign-in is no longer sent along when a server redirects to another address.
+- Playback engine 7.81: AirPlay from the Mac reaches the receiver, faster upscaling and deinterlacing, seeks no longer leave the sound behind the picture, and Atmos tracks that played silent fall back to 5.1.
+
 ## 0.81
 
 - Music is laid out like Apple Music: each music library has its own sidebar section with Home, Artists, Albums, Songs, Favourites, Downloaded and History, and your playlists are listed by name beneath.
