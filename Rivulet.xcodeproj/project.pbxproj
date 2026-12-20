@@ -375,7 +375,7 @@
 			repositoryURL = "https://github.com/superuser404notfound/AetherEngine";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 7.76.0;
+				minimumVersion = 7.83.1;
 			};
 		};
 		B2000021AAAA000000000002 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
