@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.84
+
+- Playback engine 7.83.1: jumping back to a part of a video that was already loaded no longer freezes later on, plus fixes for frame pacing at 60 fps and sound running ahead of the picture.
+- Sparkle 2.11 for app updates.
+
 ## 0.83
 
 - The pointer hides with the player controls while a video plays, and comes back when you move the mouse.
