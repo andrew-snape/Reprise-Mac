@@ -40,6 +40,7 @@ final class MacPlexPlayback {
     private var reloadTask: Task<Void, Never>?
     private var longStallTask: Task<Void, Never>?
     private var stallTracker = StallTracker()
+    private var stuckWatch = StuckPlaybackWatch()
     /// The player-menu pick; nil follows the Home or Away setting, item by item.
     private var sessionQuality: StreamingQuality?
     /// Plex stream ids a fresh load still has to select on the engine; subtitle 0 is Off.
@@ -207,6 +208,29 @@ final class MacPlexPlayback {
         }
     }
 
+    /// A clock the user wants moving that stops: nudged at 20 s, then the other route, or a
+    /// reload, 20 s later. The engine's own retries can leave it paused for good.
+    private func watchForStuckPlayback() {
+        let watching = serverStopReason == nil && !isFallingBack && hasPlayed
+            && player.userIntendsToPlay && !player.isStarting
+            && (player.state == .playing || player.state == .paused)
+        switch stuckWatch.tick(now: .now, position: player.currentTime, watching: watching) {
+        case .kick:
+            let time = player.currentTime
+            print("[Playback] Stuck at \(Int(time))s, nudging")
+            Task {
+                await player.seek(to: time + 0.1)
+                // The viewer may have paused while the seek ran.
+                if player.userIntendsToPlay { player.play() }
+            }
+        case .giveUp:
+            print("[Playback] Still stuck at \(Int(player.currentTime))s, changing route")
+            if fallBackToTranscode() == nil, !fallBackToOriginal() { retry() }
+        case .moving, .waiting:
+            break
+        }
+    }
+
     /// Auto only: two stalls in a minute, or one that lasts, drops a step.
     private func stallChanged(_ stalled: Bool) {
         longStallTask?.cancel()
@@ -255,11 +279,13 @@ final class MacPlexPlayback {
 
     /// A transcode chosen by quality (Auto's step, a set step) failing, at start or mid-play, gives
     /// way to the file at the playhead, and Auto steps down no more for this item. A relay has no file route.
-    private func fallBackToOriginal() {
+    @discardableResult
+    private func fallBackToOriginal() -> Bool {
         guard request.plan.step != nil, !didFallBack, !fileIsMissing,
-              !PlexRelay.isRelayURL(request.serverURL) else { return }
+              !PlexRelay.isRelayURL(request.serverURL) else { return false }
         didFallBack = true
         reload(quality: request.quality, plan: .original, at: resumeAfterFailure, isFallback: true)
+        return true
     }
 
     private func show(_ notice: MacPlayerNotice) {
@@ -371,6 +397,14 @@ final class MacPlexPlayback {
         watch({ [player] in player.audioTracks }) { [weak self] _ in self?.applyPendingEngineTracks() }
         watch({ [player] in player.subtitleTracks }) { [weak self] _ in self?.applyPendingEngineTracks() }
         watch({ [player] in player.isStalled }) { [weak self] in self?.stallChanged($0) }
+
+        observationTasks.append(Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled, let self else { return }
+                self.watchForStuckPlayback()
+            }
+        })
 
         // A seek buffers by design; the grace runs from its start and from its landing.
         var firstSeekValue = true

@@ -60,6 +60,8 @@ final class MacPlexSession {
     @ObservationIgnored let network = PlexNetworkManager.shared
     @ObservationIgnored private var lastContentRefresh: Date?
     @ObservationIgnored private var refreshGeneration = 0
+    /// The last file played directly and the play session its URL names.
+    @ObservationIgnored private var lastDirectPlay: (file: URL, session: String)?
     /// Last good hubs per pinned library, kept when a later fetch of one fails.
     @ObservationIgnored private var libraryHubs: [String: [PlexHub]] = [:]
     @ObservationIgnored private var libraryHubsSession: (serverURL: String, token: String)?
@@ -460,13 +462,16 @@ final class MacPlexSession {
         let url: URL
         let headers: [String: String]
         var sessionID: String?
+        var directPlaySession: String?
         switch plan {
         case .original:
             guard let key = chosen?.Part?.first?.key,
                   let direct = Self.directPlayURL(serverURL: serverURL, token: token, partKey: key) else {
                 throw MacPlexSessionError.noPlayableURL
             }
-            url = direct
+            let session = directPlaySessionID(for: direct)
+            directPlaySession = session
+            url = Self.tagged(direct, session: session)
             headers = Self.playbackHeaders(token: token)
         case .transcode(let step):
             guard let ratingKey = full.ratingKey,
@@ -500,7 +505,7 @@ final class MacPlexSession {
             sourceKbps: chosen?.sourceKbps,
             mediaIndex: selection.serverIndex,
             transcodeSessionID: sessionID,
-            directPlaySessionID: sessionID == nil ? UUID().uuidString : nil,
+            directPlaySessionID: directPlaySession,
             measuredKbps: measurement?.kbps,
             measuredAt: measurement?.at,
             startTime: startTime
@@ -520,6 +525,26 @@ final class MacPlexSession {
             duration: request.item.duration,
             sessionIdentifier: request.directPlaySessionID
         )
+    }
+
+    /// The same file keeps its session ID while it is the last one played: the engine reuses the
+    /// segments a stopped title left on disk only when the next load names the exact same URL.
+    /// Every load asks Plex for its decision again, which reopens the session under that ID.
+    private func directPlaySessionID(for file: URL) -> String {
+        if let last = lastDirectPlay, last.file == file { return last.session }
+        let session = UUID().uuidString
+        lastDirectPlay = (file, session)
+        return session
+    }
+
+    /// Names the play session in the file's URL, so the server counts the reads under the session
+    /// the timeline reports keep alive. Without it Plex files them under an anonymous session, ends
+    /// that as paused too long about five minutes in, and refuses the file for minutes after.
+    static func tagged(_ file: URL, session: String) -> URL {
+        guard var components = URLComponents(url: file, resolvingAgainstBaseURL: false) else { return file }
+        components.queryItems = (components.queryItems ?? [])
+            + [URLQueryItem(name: "X-Plex-Session-Identifier", value: session)]
+        return components.url ?? file
     }
 
     static func directPlayURL(serverURL: String, token: String, partKey: String) -> URL? {

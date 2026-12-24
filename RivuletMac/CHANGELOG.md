@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 0.85
+
+- Films played directly no longer stall about five minutes in, when Plex took the stream for one paused too long.
+- Your Plex sign-in is sent only to your own server: Reprise now checks which server answers at an address first.
+- A picture that stops for 20 seconds is nudged, and if that doesn't help, played another way from the same spot.
+- Titles open, and start, while the server's sleeping drive wakes up.
+- Auto quality measures fast connections properly, so it no longer picks a lower quality than they can carry.
+- A TV guide that is cut short, or has a damaged entry, keeps everything before the fault.
+- Switching profile keeps your working sign-in when the server refuses the new one.
+- Collections load from older Plex servers.
+
 ## 0.84
 
 - Playback engine 7.83.1: jumping back to a part of a video that was already loaded no longer freezes later on, plus fixes for frame pacing at 60 fps and sound running ahead of the picture.

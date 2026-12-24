@@ -429,6 +429,12 @@ class PlexNetworkManager: NSObject, @unchecked Sendable {
         return item
     }
 
+    /// The server gave no answer in time, or a server error, rather than a refusal.
+    private static func fileCheckStalled(_ error: Error) -> Bool {
+        if case PlexAPIError.httpError(let status, _) = error { return status >= 500 }
+        return (error as? URLError)?.code == .timedOut
+    }
+
     /// Get full metadata including cast, crew, and extras
     func getFullMetadata(
         serverURL: String,
@@ -449,19 +455,26 @@ class PlexNetworkManager: NSObject, @unchecked Sendable {
             // Watchlist and Common Sense both key on the external tmdb:// guid,
             // and the Guid array is the only place a Plex-agent item carries one.
             URLQueryItem(name: "includeGuids", value: "1"),
-            URLQueryItem(name: "includeReviews", value: "1"),
-            // Without it a version whose file was deleted looks playable.
-            URLQueryItem(name: "checkFiles", value: "1")
+            URLQueryItem(name: "includeReviews", value: "1")
         ]
-
+        guard let uncheckedURL = components.url else {
+            throw PlexAPIError.invalidURL
+        }
+        // Without it a version whose file was deleted looks playable.
+        components.queryItems?.append(URLQueryItem(name: "checkFiles", value: "1"))
         guard let url = components.url else {
             throw PlexAPIError.invalidURL
         }
 
-        let container: PlexMediaContainerWrapper = try await request(
-            url,
-            headers: plexHeaders(authToken: authToken)
-        )
+        // `checkFiles` waits on the disk, so a sleeping drive would hold the whole answer:
+        // past 10 s the read goes without it.
+        let headers = plexHeaders(authToken: authToken)
+        let container: PlexMediaContainerWrapper
+        do {
+            container = try await request(url, headers: headers, timeout: 10)
+        } catch where Self.fileCheckStalled(error) {
+            container = try await request(uncheckedURL, headers: headers)
+        }
 
         guard var item = container.MediaContainer.Metadata?.first else {
             throw PlexAPIError.notFound

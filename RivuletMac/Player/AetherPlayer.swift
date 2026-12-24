@@ -162,7 +162,7 @@ final class AetherPlayer {
         didSet { updateAirPlayPlayer() }
     }
     /// Whether the viewer wants playback running, so a reload keeps a pause.
-    @ObservationIgnored private var userIntendsToPlay = false
+    @ObservationIgnored private(set) var userIntendsToPlay = false
     @ObservationIgnored private var lastLoad: LoadRequest?
     /// The widest audio track of the VOD file loading, from Plex; kept for `retry`.
     @ObservationIgnored private var vodMaxAudioChannels: Int?
@@ -226,6 +226,7 @@ final class AetherPlayer {
             .sink { [weak self] state, errorInfo in
                 guard let self else { return }
                 self.state = Self.translate(state, errorInfo: errorInfo, isLive: self.isLiveLoad)
+                self.adoptOutsideTransport()
                 if case .error = state { self.canRetry = errorInfo?.kind != .dolbyVisionRequiresHardware }
                 self.recomputeBuffering()
             }
@@ -564,6 +565,8 @@ final class AetherPlayer {
             },
             teletextPage: Self.regionTeletextPage()
         )
+        // A server's sleeping drive can take over 15 s, the engine's default, to send its first byte.
+        options.sourceOpenPolicy = SourceOpenPolicy(firstByteTimeout: 30, sizeProbeTimeout: 25)
         options.autoplay = userIntendsToPlay
         options.audioShaping = Self.audioShaping(sourceChannels: vodMaxAudioChannels)
         // Read ahead as far as the engine's disk budget allows.
@@ -642,6 +645,14 @@ final class AetherPlayer {
     func pause() {
         userIntendsToPlay = false
         engine.pause()
+    }
+
+    /// Picture in Picture's own buttons and an AirPlay receiver's remote move the player without
+    /// `play()` or `pause()`. A pause made there is the viewer's, not a stall to recover from.
+    private func adoptOutsideTransport() {
+        guard !isStarting, engine.pictureInPictureActive || hostPlayer?.isExternalPlaybackActive == true else { return }
+        if state == .paused { userIntendsToPlay = false }
+        if state == .playing { userIntendsToPlay = true }
     }
 
     func setRate(_ newRate: Float) {

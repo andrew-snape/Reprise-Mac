@@ -140,6 +140,14 @@ compiling as a plain SwiftPM target.
 - **Direct play opens on Plex's selected audio** (`audioSourceStreamIndex`, the stream's
   container `index`): switching after the engine lists its tracks rebuilds the session
   and serves Dolby Vision as its HDR10 base.
+- **A direct-play URL names its play session** (`X-Plex-Session-Identifier`), or Plex ends the
+  stream as paused too long after about five minutes. The ID stays the same while a file is the last
+  one played (`MacPlexSession.directPlaySessionID(for:)`): the engine reuses the segments kept after
+  a stop only for the exact same URL.
+- **Stuck playback** (`StuckPlaybackWatch`, ticked by `MacPlexPlayback`) is judged on the clock against
+  `AetherPlayer.userIntendsToPlay`. Pauses made in the Picture in Picture window or on an AirPlay
+  receiver bypass `pause()`, so `adoptOutsideTransport()` records them; without it they would resume.
+- **Server probes carry no token**: `/identity` must answer with the server's machineIdentifier first.
 - **Live TV**: HLS goes to AVPlayer natively; raw MPEG-TS through the engine's
   demux. A Plex `/livetv/sessions/` grant loads with `forceEngineDemux`, since
   AVPlayer cannot decode broadcast mp2 or teletext. `MacLivePlayback` waits
