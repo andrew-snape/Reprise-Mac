@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/superuser404notfound/FFmpegBuild",
       "state" : {
-        "revision" : "1a76a7b839aaf3c1ae226e081c789767b8008084",
-        "version" : "4.1.4"
+        "revision" : "b0e711efd682244649d1517b6e566ff66f978858",
+        "version" : "4.3.0"
       }
     },
     {
